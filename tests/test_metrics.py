@@ -1,0 +1,95 @@
+import json
+
+from slm_extract.evaluate import aggregate, score
+from slm_extract.schemas import null_object
+
+
+def _gold():
+    obj = null_object("receipt")
+    obj["total"] = 25000
+    obj["items"] = [{"name": "Nasi Goreng", "quantity": 1, "price": 25000}]
+    return obj
+
+
+def _score(pred, gold=None, task="receipt"):
+    text = pred if isinstance(pred, str) else json.dumps(pred)
+    return score(text, gold if gold is not None else _gold(), task)
+
+
+def test_fenced_json_is_invalid():
+    s = _score("```json\n" + json.dumps(_gold()) + "\n```")
+    assert s == {"json_valid": 0.0, "schema_valid": 0.0, "exact_match": 0.0, "field_f1": 0.0}
+
+
+def test_prose_prefixed_json_is_invalid():
+    assert _score("Here is the JSON: " + json.dumps(_gold()))["json_valid"] == 0.0
+
+
+def test_exact_object_scores_one():
+    assert _score(_gold()) == {"json_valid": 1.0, "schema_valid": 1.0, "exact_match": 1.0, "field_f1": 1.0}
+
+
+def test_case_and_whitespace_do_not_matter():
+    pred = _gold()
+    pred["items"][0]["name"] = "  nasi   goreng "
+    assert _score(pred)["exact_match"] == 1.0
+
+
+def test_list_order_does_not_matter():
+    gold = _gold()
+    gold["items"].append({"name": "Teh", "quantity": 2, "price": 5000})
+    pred = json.loads(json.dumps(gold))
+    pred["items"].reverse()
+    assert _score(pred, gold)["exact_match"] == 1.0
+
+
+def test_one_wrong_field_is_half_right():
+    pred = _gold()
+    pred["total"] = 26000
+    s = _score(pred)
+    assert s["exact_match"] == 0.0
+    assert s["schema_valid"] == 1.0
+    assert s["field_f1"] == 0.5  # items entry right, total wrong
+
+
+def test_missing_fact_lowers_recall():
+    pred = _gold()
+    pred["items"] = []
+    s = _score(pred)
+    assert 0.0 < s["field_f1"] < 1.0 and s["exact_match"] == 0.0
+
+
+def test_all_null_gold_and_prediction_scores_one():
+    nothing = null_object("receipt")
+    s = _score(nothing, nothing)
+    assert s["field_f1"] == 1.0 and s["exact_match"] == 1.0
+
+
+def test_hallucinated_value_on_empty_gold_scores_zero():
+    pred = null_object("receipt")
+    pred["total"] = 5
+    s = _score(pred, null_object("receipt"))
+    assert s["schema_valid"] == 1.0 and s["field_f1"] == 0.0 and s["exact_match"] == 0.0
+
+
+def test_extra_key_is_json_valid_but_schema_invalid():
+    pred = _gold()
+    pred["notes"] = "x"
+    s = _score(pred)
+    assert s["json_valid"] == 1.0 and s["schema_valid"] == 0.0 and s["field_f1"] == 0.0
+
+
+def test_non_object_json_is_schema_invalid():
+    assert _score("[1, 2]")["schema_valid"] == 0.0
+
+
+def test_aggregate_means_per_task_and_overall():
+    rows = [
+        {"task": "receipt", "json_valid": 1.0, "schema_valid": 1.0, "exact_match": 1.0, "field_f1": 1.0},
+        {"task": "receipt", "json_valid": 1.0, "schema_valid": 0.0, "exact_match": 0.0, "field_f1": 0.0},
+        {"task": "ingredients", "json_valid": 0.0, "schema_valid": 0.0, "exact_match": 0.0, "field_f1": 0.0},
+    ]
+    agg = aggregate(rows)
+    assert agg["receipt"]["n"] == 2 and agg["receipt"]["field_f1"] == 0.5
+    assert agg["ingredients"]["json_valid"] == 0.0
+    assert agg["all"]["n"] == 3 and abs(agg["all"]["json_valid"] - 2 / 3) < 1e-9

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from slm_extract.schemas import SCHEMAS, null_object, validate
+from slm_extract.schemas import SCHEMAS, null_object, skeleton, validate
 
 TASKS = ["receipt", "job_posting", "product_listing", "ingredients"]
 
@@ -76,3 +76,15 @@ def test_no_aviation_vocabulary_in_schemas():
     text = json.dumps(SCHEMAS).lower()
     for word in ("flight", "aircraft", "airline", "airport", "aviation", "pilot"):
         assert word not in text
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_skeleton_is_valid_and_all_null(task):
+    sk = skeleton(task)
+    assert validate(task, sk) is True
+    assert set(sk) == set(null_object(task))
+
+
+def test_skeleton_shows_one_example_entry_for_object_lists():
+    assert skeleton("receipt")["items"] == [{"name": None, "quantity": None, "price": None}]
+    assert skeleton("ingredients")["ingredients"] == [{"item": None, "quantity": None, "unit": None}]

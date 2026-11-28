@@ -49,7 +49,7 @@ def test_one_wrong_field_is_half_right():
     s = _score(pred)
     assert s["exact_match"] == 0.0
     assert s["schema_valid"] == 1.0
-    assert s["field_f1"] == 0.5  # items entry right, total wrong
+    assert s["field_f1"] == 0.75  # 3 of 4 facts right: name, quantity, price; total wrong
 
 
 def test_missing_fact_lowers_recall():
@@ -127,3 +127,35 @@ def test_take_interleaves_tasks():
 def test_take_without_limit_returns_everything():
     rows = [{"task": "a"}, {"task": "b"}]
     assert take(rows, None) == rows
+
+
+# --- entry-level partial credit ----------------------------------------------
+
+
+def _ing(*entries):
+    obj = null_object("ingredients")
+    obj["ingredients"] = [dict(zip(("item", "quantity", "unit"), e)) for e in entries]
+    return obj
+
+
+def test_unit_plural_is_ignored():
+    gold = _ing(("flour", 1, "cup"))
+    assert score(json.dumps(_ing(("flour", 1, "cups"))), gold, "ingredients")["exact_match"] == 1.0
+
+
+def test_wrong_quantity_keeps_partial_credit_for_name_and_unit():
+    gold = _ing(("flour", 0.25, "cup"))
+    s = score(json.dumps(_ing(("flour", 1, "cup"))), gold, "ingredients")
+    assert s["exact_match"] == 0.0
+    assert abs(s["field_f1"] - 2 / 3) < 1e-9  # item and unit right, quantity wrong
+
+
+def test_wrong_item_name_gets_no_credit_for_that_entry():
+    gold = _ing(("flour", 1, "cup"))
+    assert score(json.dumps(_ing(("sugar", 1, "cup"))), gold, "ingredients")["field_f1"] == 0.0
+
+
+def test_extra_predicted_entry_lowers_precision():
+    gold = _ing(("flour", 1, "cup"))
+    s = score(json.dumps(_ing(("flour", 1, "cup"), ("salt", None, None))), gold, "ingredients")
+    assert 0.0 < s["field_f1"] < 1.0 and s["exact_match"] == 0.0

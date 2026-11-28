@@ -34,3 +34,14 @@ def test_completion_keys_sorted_and_stable():
 def test_example_has_prompt_and_completion_only():
     ex = build_example("ingredients", "t", null_object("ingredients"))
     assert set(ex) == {"prompt", "completion"}
+
+
+def test_prompt_shows_an_empty_template_not_json_schema_notation():
+    prompt = build_prompt("receipt", "x")
+    assert '"type"' not in prompt and "properties" not in prompt
+    assert '"items": [{"name": null, "price": null, "quantity": null}]' in prompt
+    assert "null" in prompt
+
+
+def test_prompt_keeps_text_marker_for_dedup():
+    assert build_prompt("receipt", "ABC").endswith("Text:\nABC")

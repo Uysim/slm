@@ -4,20 +4,20 @@ from __future__ import annotations
 
 import json
 
-from slm_extract.schemas import SCHEMAS
+from slm_extract.schemas import skeleton
 
 _TEMPLATE = (
     "Extract the {task} information from the text below.\n"
-    "Return only a JSON object that matches this schema, with null for "
-    "anything not stated and [] for empty lists.\n\n"
-    "Schema ({task}):\n{schema}\n\n"
+    "Return only a JSON object with exactly this structure. Use null for anything not "
+    "stated in the text. Lists may hold any number of entries, or none.\n\n"
+    "Structure:\n{structure}\n\n"
     "Text:\n{text}"
 )
 
 
 def build_prompt(task: str, text: str) -> str:
-    schema = json.dumps(SCHEMAS[task]["properties"], sort_keys=True, ensure_ascii=False)
-    return _TEMPLATE.format(task=task, schema=schema, text=text)
+    structure = json.dumps(skeleton(task), sort_keys=True, ensure_ascii=False)
+    return _TEMPLATE.format(task=task, structure=structure, text=text)
 
 
 def build_example(task: str, text: str, obj: dict) -> dict:

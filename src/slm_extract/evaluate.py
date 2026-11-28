@@ -19,23 +19,34 @@ from slm_extract.schemas import validate
 METRICS = ("json_valid", "schema_valid", "exact_match", "field_f1")
 
 
-def _norm(v: object) -> object:
+def _norm(v: object, field: str | None = None) -> object:
     if isinstance(v, str):
-        return " ".join(v.casefold().split())
+        text = " ".join(v.casefold().split())
+        if field == "unit" and len(text) > 2 and text.endswith("s"):
+            text = text[:-1]  # cup / cups
+        return text
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return round(float(v), 4)
     return v
 
 
+# For lists of objects, entries are matched by this field; the other fields of an
+# entry are scored separately, so a wrong quantity still leaves credit for the name.
+_ANCHOR = {"items": "name", "ingredients": "item"}
+
+
 def _facts(obj: dict) -> Counter:
-    """Non-null scalar fields and list entries as a multiset of comparable facts."""
+    """Non-null fields as a multiset of comparable facts."""
     facts: Counter = Counter()
     for key, value in obj.items():
         if isinstance(value, list):
+            anchor_key = _ANCHOR.get(key)
             for entry in value:
-                if isinstance(entry, dict):
-                    parts = tuple(sorted(((k, _norm(v)) for k, v in entry.items() if v is not None), key=lambda kv: kv[0]))
-                    facts[(key, parts)] += 1
+                if isinstance(entry, dict) and anchor_key:
+                    anchor = _norm(entry.get(anchor_key))
+                    for field, v in entry.items():
+                        if v is not None:
+                            facts[(key, anchor, field, _norm(v, field))] += 1
                 elif entry is not None:
                     facts[(key, _norm(entry))] += 1
         elif value is not None:

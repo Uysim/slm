@@ -80,6 +80,18 @@ def null_object(task: str) -> dict:
     return {k: ([] if v.get("type") == "array" else None) for k, v in props.items()}
 
 
+def skeleton(task: str) -> dict:
+    """Empty template shown in prompts: nulls, and one example entry for lists of objects."""
+    out: dict = {}
+    for key, prop in SCHEMAS[task]["properties"].items():
+        if prop.get("type") == "array":
+            item = prop["items"]
+            out[key] = [{k: None for k in item["properties"]}] if item.get("type") == "object" else []
+        else:
+            out[key] = None
+    return out
+
+
 def validate(task: str, obj: object) -> bool:
     """True iff obj conforms to the task's schema. Unknown task -> KeyError."""
     return _VALIDATORS[task].is_valid(obj)

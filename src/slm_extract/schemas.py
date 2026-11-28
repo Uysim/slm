@@ -27,22 +27,19 @@ def _object(props: dict) -> dict:
     }
 
 
-def _nullable_enum(values: list[str]) -> dict:
-    return {"enum": [*values, None]}
-
-
 SCHEMAS: dict[str, dict] = {
-    "invoice": _object(
+    # Field names follow the public datasets they are converted from (CORD,
+    # HelixCipher job data, NYT ingredient tagger, OA-Mine/MAVE-style products).
+    "receipt": _object(
         {
-            "vendor": _STR,
-            "invoice_number": _STR,
-            "date": _STR,
-            "currency": _STR,
-            "total": _NUM,
+            "items": _array_of(_object({"name": _STR, "quantity": _NUM, "price": _NUM})),
+            "subtotal": _NUM,
             "tax": _NUM,
-            "line_items": _array_of(
-                _object({"description": _STR, "quantity": _NUM, "unit_price": _NUM})
-            ),
+            "service_charge": _NUM,
+            "discount": _NUM,
+            "total": _NUM,
+            "cash_paid": _NUM,
+            "change": _NUM,
         }
     ),
     "job_posting": _object(
@@ -50,58 +47,28 @@ SCHEMAS: dict[str, dict] = {
             "title": _STR,
             "company": _STR,
             "location": _STR,
-            "employment_type": _STR,
-            "salary_min": _NUM,
-            "salary_max": _NUM,
-            "salary_currency": _STR,
-            "skills": _array_of({"type": "string"}),
+            "work_type": _STR,
+            "experience_level": _STR,
+            "salary": _STR,
         }
     ),
+    # Provisional: final fields are fixed once the product dataset is chosen.
     "product_listing": _object(
         {
-            "name": _STR,
             "brand": _STR,
-            "price": _NUM,
-            "currency": _STR,
+            "model_name": _STR,
             "color": _STR,
             "size": _STR,
-            "condition": _STR,
-            "features": _array_of({"type": "string"}),
+            "material": _STR,
+            "net_content": _STR,
+            "pack_size": _STR,
         }
     ),
-    "recipe": _object(
+    "ingredients": _object(
         {
-            "title": _STR,
-            "servings": _INT,
-            "prep_minutes": _INT,
-            "cook_minutes": _INT,
             "ingredients": _array_of(
-                _object({"item": _STR, "quantity": _NUM, "unit": _STR})
+                _object({"item": _STR, "quantity": _NUM, "unit": _STR, "comment": _STR})
             ),
-            "steps": _array_of({"type": "string"}),
-        }
-    ),
-    "event": _object(
-        {
-            "name": _STR,
-            "date": _STR,
-            "start_time": _STR,
-            "end_time": _STR,
-            "venue": _STR,
-            "city": _STR,
-            "organizer": _STR,
-            "price": _NUM,
-        }
-    ),
-    "support_ticket": _object(
-        {
-            "customer_name": _STR,
-            "product": _STR,
-            "issue_summary": _STR,
-            "category": _STR,
-            "priority": _nullable_enum(["low", "medium", "high", "urgent"]),
-            "order_id": _STR,
-            "requested_action": _STR,
         }
     ),
 }

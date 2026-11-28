@@ -5,32 +5,32 @@ from slm_extract.schemas import null_object, validate
 
 
 def test_prompt_contains_schema_name_and_text():
-    prompt = build_prompt("invoice", "ACME GmbH total 12,50 EUR")
-    assert "invoice" in prompt
-    assert "ACME GmbH total 12,50 EUR" in prompt
-    assert '"vendor"' in prompt  # schema keys are shown to the model
+    prompt = build_prompt("receipt", "NASI GORENG 1 x 25.000 TOTAL 25.000")
+    assert "receipt" in prompt
+    assert "NASI GORENG 1 x 25.000 TOTAL 25.000" in prompt
+    assert '"items"' in prompt  # schema keys are shown to the model
 
 
 def test_prompt_is_deterministic():
-    assert build_prompt("recipe", "x") == build_prompt("recipe", "x")
+    assert build_prompt("ingredients", "x") == build_prompt("ingredients", "x")
 
 
 def test_completion_roundtrip_unicode():
-    obj = null_object("event")
-    obj["name"] = "Café ñ 日本"
-    ex = build_example("event", "some text", obj)
+    obj = null_object("job_posting")
+    obj["title"] = "Café ñ 日本"
+    ex = build_example("job_posting", "some text", obj)
     assert "Café ñ 日本" in ex["completion"]  # not \u-escaped
     assert json.loads(ex["completion"]) == obj
-    assert validate("event", json.loads(ex["completion"]))
+    assert validate("job_posting", json.loads(ex["completion"]))
 
 
-def test_completion_keys_sorted_and_compact_stable():
-    obj = null_object("event")
-    ex1 = build_example("event", "t", obj)
-    ex2 = build_example("event", "t", dict(reversed(list(obj.items()))))
+def test_completion_keys_sorted_and_stable():
+    obj = null_object("job_posting")
+    ex1 = build_example("job_posting", "t", obj)
+    ex2 = build_example("job_posting", "t", dict(reversed(list(obj.items()))))
     assert ex1["completion"] == ex2["completion"]
 
 
 def test_example_has_prompt_and_completion_only():
-    ex = build_example("recipe", "t", null_object("recipe"))
+    ex = build_example("ingredients", "t", null_object("ingredients"))
     assert set(ex) == {"prompt", "completion"}

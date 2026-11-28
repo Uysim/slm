@@ -4,10 +4,10 @@ import pytest
 
 from slm_extract.schemas import SCHEMAS, null_object, validate
 
-TASKS = ["invoice", "job_posting", "product_listing", "recipe", "event", "support_ticket"]
+TASKS = ["receipt", "job_posting", "product_listing", "ingredients"]
 
 
-def test_six_domains_defined():
+def test_four_domains_defined():
     assert sorted(SCHEMAS) == sorted(TASKS)
 
 
@@ -31,29 +31,42 @@ def test_validate_rejects_missing_key(task):
 
 
 def test_validate_rejects_wrong_type():
-    obj = null_object("invoice")
+    obj = null_object("receipt")
     obj["total"] = "12.50"
-    assert validate("invoice", obj) is False
+    assert validate("receipt", obj) is False
 
 
 def test_validate_rejects_non_dict():
-    assert validate("invoice", ["not", "an", "object"]) is False
+    assert validate("receipt", ["not", "an", "object"]) is False
 
 
-def test_priority_enum():
-    obj = null_object("support_ticket")
-    obj["priority"] = "urgent"
-    assert validate("support_ticket", obj) is True
-    obj["priority"] = "whenever"
-    assert validate("support_ticket", obj) is False
+def test_receipt_items_validate():
+    obj = null_object("receipt")
+    obj["items"] = [{"name": "Café ñ", "quantity": 2, "price": 3.5}]
+    assert validate("receipt", obj) is True
+    obj["items"] = [{"name": "x", "quantity": 2}]  # price key missing
+    assert validate("receipt", obj) is False
 
 
-def test_nested_line_items_validate():
-    obj = null_object("invoice")
-    obj["line_items"] = [{"description": "Café ñ", "quantity": 2, "unit_price": 3.5}]
-    assert validate("invoice", obj) is True
-    obj["line_items"] = [{"description": "x", "quantity": 2}]
-    assert validate("invoice", obj) is False
+def test_ingredients_validate():
+    obj = null_object("ingredients")
+    obj["ingredients"] = [
+        {"item": "carrots", "quantity": 1, "unit": "pound", "comment": "young ones"}
+    ]
+    assert validate("ingredients", obj) is True
+    obj["ingredients"] = [{"item": "carrots", "quantity": "1"}]
+    assert validate("ingredients", obj) is False
+
+
+def test_job_salary_is_free_text():
+    obj = null_object("job_posting")
+    obj["salary"] = "$180,000 - $200,000"
+    assert validate("job_posting", obj) is True
+
+
+def test_null_object_lists_are_empty():
+    assert null_object("receipt")["items"] == []
+    assert null_object("ingredients")["ingredients"] == []
 
 
 def test_unknown_task_raises():

@@ -154,7 +154,7 @@ def nyt_parse_phrase(rec: dict) -> dict | None:
     tokens, labels = rec["tokens"], rec["label"]
     if len(tokens) != len(labels):
         return None
-    spans: dict[str, list[str]] = {"QTY": [], "UNIT": [], "NAME": [], "COMMENT": []}
+    spans: dict[str, list[str]] = {"QTY": [], "UNIT": [], "NAME": []}  # COMMENT labels are noisy; ignored
     for tok, lab in zip(tokens, labels):
         kind = lab.split("-", 1)[1] if "-" in lab else None
         if kind in spans:
@@ -165,7 +165,6 @@ def nyt_parse_phrase(rec: dict) -> dict | None:
         "item": _detok(spans["NAME"]),
         "quantity": parse_quantity("$".join(spans["QTY"])) if spans["QTY"] else None,
         "unit": _detok(spans["UNIT"]) or None,
-        "comment": _detok(spans["COMMENT"]) or None,
     }
 
 
@@ -218,12 +217,12 @@ def job_to_example(rec: dict, keep_header: bool) -> dict | None:
         "company": _clean(out.get("company")),
         "location": _clean(out.get("location")),
         "work_type": _clean(out.get("work_type")),
-        "experience_level": _clean(out.get("experience_level")),
-        "salary": _clean(out.get("salary")),
     }
     if not keep_header:
         haystack = _norm(text)
         obj = {k: (v if v is not None and _norm(v) in haystack else None) for k, v in obj.items()}
+        if sum(v is not None for v in obj.values()) < 2:
+            return None  # too little stated in the text to be a fair extraction example
     if not validate("job_posting", obj):
         return None
     return _example("job_posting", text, obj, "helix")
@@ -296,7 +295,7 @@ def _load_jobs(seed: int, n_train: int, n_eval: int) -> tuple[list[dict], list[d
     train, eval_ = [], []
     for rec in data:
         key = rec["input"]
-        if is_eval(key, 0.02, seed):
+        if is_eval(key, 0.06, seed):
             ex = job_to_example(rec, keep_header=False)  # evaluation always uses the harder form
             if ex and len(eval_) < n_eval:
                 eval_.append(ex)

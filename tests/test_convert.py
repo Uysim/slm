@@ -148,22 +148,17 @@ def _nyt(tokens, labels, text=None):
     return {"input": text or " ".join(tokens), "display_input": text or " ".join(tokens), "tokens": tokens, "label": labels}
 
 
-def test_nyt_phrase_with_comment_around_name():
+def test_nyt_phrase_ignores_comment_tokens():
     rec = _nyt(
         ["1", "medium-size", "onion", ",", "peeled", "and", "chopped"],
         ["B-QTY", "B-COMMENT", "B-NAME", "B-COMMENT", "I-COMMENT", "I-COMMENT", "I-COMMENT"],
     )
-    assert nyt_parse_phrase(rec) == {
-        "item": "onion",
-        "quantity": 1,
-        "unit": None,
-        "comment": "medium-size, peeled and chopped",
-    }
+    assert nyt_parse_phrase(rec) == {"item": "onion", "quantity": 1, "unit": None}
 
 
 def test_nyt_phrase_mixed_number_and_unit():
     rec = _nyt(["1$1/4", "cups", "butternut", "squash"], ["B-QTY", "B-UNIT", "B-NAME", "I-NAME"])
-    assert nyt_parse_phrase(rec) == {"item": "butternut squash", "quantity": 1.25, "unit": "cups", "comment": None}
+    assert nyt_parse_phrase(rec) == {"item": "butternut squash", "quantity": 1.25, "unit": "cups"}
 
 
 def test_nyt_phrase_without_name_is_dropped():
@@ -235,8 +230,23 @@ def test_job_without_header_strips_it_and_nulls_unsupported_fields():
     assert obj["location"] == "Charlotte, NC"
     assert obj["work_type"] == "Full-time"  # "Full time" matches after hyphen normalization
     assert obj["company"] is None  # not stated in the description text
-    assert obj["experience_level"] is None  # "9+ years" is not in the text
-    assert obj["salary"] is None  # empty string becomes null
+    assert set(obj) == {"title", "company", "location", "work_type"}
+
+
+def test_job_without_header_needs_two_supported_fields():
+    rec = {
+        "instruction": "",
+        "input": (
+            "# Job Position\n**Position:** Platform Engineer\n\n**Company:** ACME\n\n"
+            "**Location:** Austin, TX\n\n**Work Type:** Contract\n\n---\n\n## Job Description\n\n"
+            "We are hiring a platform engineer to build things."
+        ),
+        "output": json.dumps(
+            {"job_title": "Platform Engineer", "company": "ACME", "location": "Austin, TX", "work_type": "Contract"}
+        ),
+    }
+    assert job_to_example(rec, keep_header=False) is None  # only the title is stated
+    assert job_to_example(rec, keep_header=True) is not None
 
 
 def test_job_bad_output_json_is_skipped():

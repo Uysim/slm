@@ -48,8 +48,6 @@ SCHEMAS: dict[str, dict] = {
             "company": _STR,
             "location": _STR,
             "work_type": _STR,
-            "experience_level": _STR,
-            "salary": _STR,
         }
     ),
     # Provisional: final fields are fixed once the product dataset is chosen.
@@ -67,7 +65,7 @@ SCHEMAS: dict[str, dict] = {
     "ingredients": _object(
         {
             "ingredients": _array_of(
-                _object({"item": _STR, "quantity": _NUM, "unit": _STR, "comment": _STR})
+                _object({"item": _STR, "quantity": _NUM, "unit": _STR})
             ),
         }
     ),

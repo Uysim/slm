@@ -50,18 +50,16 @@ def test_receipt_items_validate():
 
 def test_ingredients_validate():
     obj = null_object("ingredients")
-    obj["ingredients"] = [
-        {"item": "carrots", "quantity": 1, "unit": "pound", "comment": "young ones"}
-    ]
+    obj["ingredients"] = [{"item": "carrots", "quantity": 1, "unit": "pound"}]
     assert validate("ingredients", obj) is True
-    obj["ingredients"] = [{"item": "carrots", "quantity": "1"}]
+    obj["ingredients"] = [{"item": "carrots", "quantity": "1", "unit": None}]
     assert validate("ingredients", obj) is False
+    obj["ingredients"] = [{"item": "carrots", "quantity": 1, "unit": None, "comment": "x"}]
+    assert validate("ingredients", obj) is False  # comment is no longer part of the schema
 
 
-def test_job_salary_is_free_text():
-    obj = null_object("job_posting")
-    obj["salary"] = "$180,000 - $200,000"
-    assert validate("job_posting", obj) is True
+def test_job_posting_has_four_fields():
+    assert set(null_object("job_posting")) == {"title", "company", "location", "work_type"}
 
 
 def test_null_object_lists_are_empty():

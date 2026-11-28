@@ -65,6 +65,32 @@ def score(pred_text: str, gold: dict, task: str) -> dict:
     return out
 
 
+_FENCE = re.compile(r"\A\s*```(?:json)?\s*\n(.*?)\n?\s*```\s*\Z", re.S)
+
+
+def unfence(text: str) -> str:
+    """Remove one markdown fence that wraps the whole answer; anything else is unchanged."""
+    m = _FENCE.match(text)
+    return m.group(1) if m else text
+
+
+def take(rows: list[dict], limit: int | None) -> list[dict]:
+    """First `limit` rows, interleaved across tasks so a small run covers every domain."""
+    if not limit:
+        return rows
+    by_task: dict[str, list[dict]] = {}
+    for r in rows:
+        by_task.setdefault(r["task"], []).append(r)
+    out: list[dict] = []
+    i = 0
+    while len(out) < min(limit, len(rows)):
+        for rs in by_task.values():
+            if i < len(rs) and len(out) < limit:
+                out.append(rs[i])
+        i += 1
+    return out
+
+
 def aggregate(rows: list[dict]) -> dict:
     """Mean of each metric per task and overall; rows are {'task': ..., **metrics}."""
     groups: dict[str, list[dict]] = {"all": list(rows)}
@@ -151,19 +177,28 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     rows = [json.loads(line) for line in open(args.data, encoding="utf-8")]
-    if args.limit:
-        rows = rows[: args.limit]
+    rows = take(rows, args.limit)
     preds, info = generate_all(args.model, [r["prompt"] for r in rows], args.batch_size, args.max_new_tokens)
 
-    scored = [{"task": r["task"], **score(p, json.loads(r["completion"]), r["task"])} for r, p in zip(rows, preds)]
-    result = {"model": args.model, "mode": "plain", "n": len(rows), **info, "scores": aggregate(scored)}
+    gold = [json.loads(r["completion"]) for r in rows]
+    strict = [{"task": r["task"], **score(p, g, r["task"])} for r, p, g in zip(rows, preds, gold)]
+    lenient = [{"task": r["task"], **score(unfence(p), g, r["task"])} for r, p, g in zip(rows, preds, gold)]
+    result = {
+        "model": args.model,
+        "mode": "plain",
+        "n": len(rows),
+        **info,
+        "scores_strict": aggregate(strict),  # raw output, no cleanup
+        "scores_lenient": aggregate(lenient),  # one wrapping ``` fence removed
+    }
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{args.name}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     with (out / f"{args.name}.preds.jsonl").open("w", encoding="utf-8") as f:
-        for r, p, s in zip(rows, preds, scored):
-            f.write(json.dumps({"task": r["task"], "pred": p, "gold": r["completion"], **s}, ensure_ascii=False) + "\n")
+        for r, p, a, b in zip(rows, preds, strict, lenient):
+            rec = {"task": r["task"], "pred": p, "gold": r["completion"], "strict": a, "lenient": b}
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     print(json.dumps(result, indent=2))
 
 

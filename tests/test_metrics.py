@@ -93,3 +93,37 @@ def test_aggregate_means_per_task_and_overall():
     assert agg["receipt"]["n"] == 2 and agg["receipt"]["field_f1"] == 0.5
     assert agg["ingredients"]["json_valid"] == 0.0
     assert agg["all"]["n"] == 3 and abs(agg["all"]["json_valid"] - 2 / 3) < 1e-9
+
+
+# --- lenient view and subsetting --------------------------------------------
+
+from slm_extract.evaluate import take, unfence  # noqa: E402
+
+
+def test_unfence_removes_one_wrapping_fence():
+    assert unfence('```json\n{"a": 1}\n```') == '{"a": 1}'
+    assert unfence('```\n{"a": 1}\n```\n') == '{"a": 1}'
+
+
+def test_unfence_leaves_bare_json_and_prose_alone():
+    assert unfence('{"a": 1}') == '{"a": 1}'
+    prose = 'Here you go:\n```json\n{"a": 1}\n```'
+    assert unfence(prose) == prose  # only an exactly wrapped answer is unwrapped
+
+
+def test_lenient_view_rescues_fenced_json_but_strict_does_not():
+    text = "```json\n" + json.dumps(_gold()) + "\n```"
+    assert score(text, _gold(), "receipt")["json_valid"] == 0.0
+    assert score(unfence(text), _gold(), "receipt")["field_f1"] == 1.0
+
+
+def test_take_interleaves_tasks():
+    rows = [{"task": t, "i": i} for t in ("a", "b", "c") for i in range(5)]
+    got = take(rows, 6)
+    assert len(got) == 6
+    assert sorted(r["task"] for r in got) == ["a", "a", "b", "b", "c", "c"]
+
+
+def test_take_without_limit_returns_everything():
+    rows = [{"task": "a"}, {"task": "b"}]
+    assert take(rows, None) == rows

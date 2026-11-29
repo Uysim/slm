@@ -45,3 +45,11 @@ def test_prompt_shows_an_empty_template_not_json_schema_notation():
 
 def test_prompt_keeps_text_marker_for_dedup():
     assert build_prompt("receipt", "ABC").endswith("Text:\nABC")
+
+
+def test_prompt_states_value_types():
+    p = build_prompt("receipt", "x")
+    assert "plain JSON numbers" in p
+    assert "no currency symbols" in p
+    assert "no thousands separators" in p
+    assert "unit" in p  # units belong in their own field, not in the quantity

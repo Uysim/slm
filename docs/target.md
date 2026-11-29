@@ -17,3 +17,19 @@ Stretch: Qwen3-0.6B.
 
 Target: strict field F1 > 0.540 (beat Qwen3-4B, a model 2.4x larger) and schema validity >= 0.99.
 If missed, the README reports the real numbers and says so. No claim without a measurement.
+
+## Result (2026-11-29): target met
+
+Qwen3-1.7B + LoRA, 2 epochs on 12,135 rows (55.5 min, 12 GB peak VRAM), same 478 eval rows, plain greedy decoding, strict scoring:
+
+| | strict F1 | schema valid | exact match |
+|---|---|---|---|
+| Qwen3-1.7B fine-tuned | **0.806** | **1.00** | 0.481 |
+| Qwen3-4B (best baseline) | 0.540 | 0.99 | - |
+| Qwen3-1.7B base | 0.198 | 0.54 | - |
+
+Per task F1: receipt 0.922, ingredients 0.726, job_posting 0.822.
+
+Caveats to state in the README: eval rows come from the same sources and label styles as the training rows
+(same-distribution test, near-duplicates removed), and the job-posting source is machine-generated and templated.
+The numbers show the model learned these formats, not that it generalizes to arbitrary documents.

@@ -9,3 +9,5 @@ results/*.tmp
 wandb/
 .env
 runs/
+results/
+inspect_output.txt
